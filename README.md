@@ -10,18 +10,45 @@ Doom config in [doom-config](https://github.com/Grimlace/doom-config).
 
 1. Pick a passphrase for the secrets archive and **save it in Proton Pass first**.
 2. Commit and push any pending changes in this repo.
-3. Run, as your user (not with sudo):
+3. As your user (not sudo):
    ```bash
-   cd ~/nixos-config && ./backup.sh
+   cd ~/nixos-config && ./backup.sh --github
    ```
-   It asks for your sudo password, then the passphrase twice, and produces
-   **`~/arch-backup-YYYY-MM-DD.zip`**. That zip contains the secrets, the data archives
-   **and a copy of this repo**, so the install needs nothing else.
-4. Copy the zip to a USB stick (not the one you flash the ISO onto) and check it opens.
+   Asks for sudo, then the passphrase twice. Builds `~/arch-backup-YYYY-MM-DD.zip`, uploads it
+   in <2 GB parts as a release of the **private** repo
+   [Grimlace/arch-backup](https://github.com/Grimlace/arch-backup), and verifies the upload.
+   The data archives are not encrypted, so that repo must stay private (the script refuses otherwise).
+4. Optional: also copy the zip to a USB stick.
+
+## 2. Install: one command on the live ISO
+
+Boot the NixOS ISO (minimal or graphical, nothing from it gets installed), connect to
+Wi-Fi with `nmtui`, then:
+```bash
+curl -fsSLO https://raw.githubusercontent.com/Grimlace/nixos-config/main/install.sh
+sudo bash install.sh
+```
+It asks which disk (default `/dev/nvme0n1`), wants you to type `ERASE`, then:
+partitions + formats (EFI + btrfs `@`/`@home`/`@nix`), clones this repo, generates the
+hardware config, sets `stateVersion`, logs in to GitHub and downloads + verifies + unzips the
+backup into `~/restore`, runs `nixos-install --flake .#lace`, asks grim's password, reboots.
+
+## 3. First boot: one command
+
+Log in as `grim`, open kitty (`Mod+Return`):
+```bash
+~/nixos-config/restore.sh
+```
+GitHub logins (Grimlace, optionally FireSouls25) → verify checksums → secrets (Proton Pass
+passphrase, then the git_me/git_uni key passphrases) → data archives → `bootstrap.sh`
+(stow dotfiles, Doom, flatpaks). If `~/restore` is missing it downloads the backup itself.
+
+Log out and back in. Still by hand: claude / opencode login, `aws login`,
+`sudo tailscale up`, sign in to sites in Helium. Then `rm -rf ~/restore`.
 
 ---
 
-## 2. Install (from the NixOS live ISO)
+## Manual install (if install.sh fails)
 
 Boot the ISO, connect to Wi-Fi (`nmtui`), open a terminal, `sudo -i`.
 
@@ -76,7 +103,7 @@ reboot
 
 ---
 
-## 3. After first boot
+### Manual first-boot restore
 
 Log in as `grim` in ly, open kitty (`Mod+Return`). The backup is already unpacked in
 `~/restore/arch-backup-YYYY-MM-DD/`.

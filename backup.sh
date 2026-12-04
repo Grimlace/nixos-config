@@ -3,7 +3,9 @@
 #
 #   ./backup.sh                 -> ~/arch-backup-YYYY-MM-DD.zip  (one file, easy to move)
 #   ./backup.sh --drive         -> same, then upload the zip to google-drive:backups/ and verify
-#   ./backup.sh --drive /mnt/x  -> build it somewhere else (e.g. an external drive)
+#   ./backup.sh --github        -> same, then upload it (split in <2GB parts) as a release
+#                                  of the PRIVATE repo Grimlace/arch-backup (install.sh pulls it)
+#   ./backup.sh --github /mnt/x -> build it somewhere else (e.g. an external drive)
 #
 # Asks for: your sudo password (Wi-Fi profiles), then a NEW passphrase twice
 # for secrets.tar.age -> save that passphrase in Proton Pass before typing it.
@@ -14,8 +16,13 @@ if [ "$(id -u)" = 0 ]; then
   exit 1
 fi
 
-DRIVE=0
-[ "${1:-}" = "--drive" ] && { DRIVE=1; shift; }
+DRIVE=0; GITHUB=0
+while [ "${1:-}" = "--drive" ] || [ "${1:-}" = "--github" ]; do
+  [ "$1" = "--drive" ] && DRIVE=1
+  [ "$1" = "--github" ] && GITHUB=1
+  shift
+done
+BACKUP_REPO="Grimlace/arch-backup"   # private: data archives are NOT encrypted
 STAMP="arch-backup-$(date +%F)"
 OUT="${1:-$HOME/$STAMP}"
 [ -n "${1:-}" ] && OUT="$OUT/$STAMP"
@@ -105,13 +112,30 @@ if [ "$DRIVE" = 1 ]; then
   echo "Uploaded and verified: $REMOTE"
 fi
 
-cat <<EOF
+# ---------- 6. GitHub release (private repo) ----------
+if [ "$GITHUB" = 1 ]; then
+  export GH_TOKEN; GH_TOKEN=$(gh auth token --user Grimlace)
+  if ! gh repo view "$BACKUP_REPO" >/dev/null 2>&1; then
+    gh repo create "$BACKUP_REPO" --private --add-readme \
+      --description "lace reinstall backup: encrypted secrets + data archives"
+  fi
+  [ "$(gh repo view "$BACKUP_REPO" --json visibility -q .visibility)" = PRIVATE ] \
+    || { echo "$BACKUP_REPO is not private, refusing to upload" >&2; exit 1; }
+  ZIPSUM=$(sha256sum "$ZIP" | cut -d' ' -f1)
+  (cd "$(dirname "$ZIP")" && split -b 1900M -d "$(basename "$ZIP")" "$(basename "$ZIP").part")
+  gh release delete "$STAMP" -R "$BACKUP_REPO" --yes --cleanup-tag 2>/dev/null || true
+  echo ">> uploading to github.com/$BACKUP_REPO (release $STAMP)"
+  gh release create "$STAMP" -R "$BACKUP_REPO" --title "$STAMP" \
+    --notes "zip sha256: $ZIPSUM" "$ZIP".part*
+  # verify: uploaded part sizes == local part sizes
+  for f in "$ZIP".part*; do
+    remote=$(gh release view "$STAMP" -R "$BACKUP_REPO" --json assets \
+      -q ".assets[] | select(.name==\"$(basename "$f")\") | .size")
+    [ "$remote" = "$(stat -c %s "$f")" ] || { echo "size mismatch: $f" >&2; exit 1; }
+  done
+  rm -f "$ZIP".part*
+  echo "Uploaded and verified: github.com/$BACKUP_REPO/releases/tag/$STAMP"
+fi
 
-Restore on NixOS:
-  rclone config create google-drive drive   # browser login (rclone.conf itself is inside secrets.tar.age)
-  rclone copy $REMOTE/$(basename "$ZIP") ~ --progress
-  (or just copy $(basename "$ZIP") to ~ from wherever you put it)
-  unzip ~/$(basename "$ZIP") -d ~/restore && cd ~/restore/$STAMP && sha256sum -c SHA256SUMS
-  ./restore-secrets.sh ~/restore/$STAMP/secrets.tar.age
-  for f in ~/restore/$STAMP/*.tar.zst; do tar -I zstd -xf "\$f" -C ~; done
-EOF
+echo
+echo "Next: on the NixOS ISO run install.sh (see README)."
