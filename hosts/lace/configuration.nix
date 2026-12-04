@@ -20,8 +20,11 @@
   users.users.grim = {
     isNormalUser = true;
     extraGroups = [ "wheel" "networkmanager" "docker" "video" "audio" ];
-    shell = pkgs.nushell;
+    shell = pkgs.nushell;   # login shell
   };
+  environment.shells = [ pkgs.nushell ];
+  programs.fish.enable = true;   # second shell (completions + vendor config)
+  programs.bash.completion.enable = true;
 
   # --- Hardware: Intel UHD (TigerLake) + GTX 1650 Mobile (PRIME offload) ---
   hardware.graphics.enable = true;
