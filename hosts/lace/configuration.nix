@@ -44,12 +44,16 @@
   programs.bash.completion.enable = true;
 
   # --- Hardware: Intel UHD (TigerLake) + GTX 1650 Mobile (PRIME offload) ---
-  hardware.graphics.enable = true;
+  hardware.graphics = {
+    enable = true;
+    extraPackages = [ pkgs.intel-media-driver ];   # video decode on the Intel GPU
+  };
   services.xserver.videoDrivers = [ "nvidia" ];
   hardware.nvidia = {
     open = true; # Turing supports the open kernel module
     modesetting.enable = true;
-    powerManagement.finegrained = true;
+    powerManagement.enable = true;        # save VRAM across suspend/resume
+    powerManagement.finegrained = true;   # power the GPU off when idle
     prime = {
       offload = { enable = true; enableOffloadCmd = true; }; # `nvidia-offload <app>`
       intelBusId = "PCI:0:2:0";

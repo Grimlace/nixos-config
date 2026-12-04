@@ -29,6 +29,13 @@ fi
 say()  { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
 ask()  { local a; read -rp "$1 " a </dev/tty; echo "$a"; }
 
+# ---------- keyboard: Latin American, same as the installed system ----------
+loadkeys la-latin1 2>/dev/null || true                      # text console
+if [ -n "${SUDO_UID:-}" ] && [ -S "/run/user/$SUDO_UID/bus" ]; then  # GNOME live session
+  sudo -u "#$SUDO_UID" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$SUDO_UID/bus" \
+    gsettings set org.gnome.desktop.input-sources sources "[('xkb', 'latam')]" 2>/dev/null || true
+fi
+
 # ---------- 1. disk ----------
 say "Disks"
 lsblk -d -o NAME,SIZE,MODEL,TYPE | grep -v loop
@@ -66,11 +73,20 @@ mkdir -p "$USER_HOME"
 git clone "$REPO_URL" "$USER_HOME/nixos-config"
 cd "$USER_HOME/nixos-config"
 
-say "Generating hardware config"
-nixos-generate-config --root /mnt --show-hardware-config > "hosts/$HOST/hardware-configuration.nix"
-# keep zstd compression on every btrfs subvolume mount
-sed -i 's/"subvol=@\([a-z]*\)"/"subvol=@\1" "compress=zstd" "noatime"/' \
-  "hosts/$HOST/hardware-configuration.nix"
+say "Checking hardware config"
+# The committed hardware-configuration.nix was made on this laptop and mounts by label.
+# Cross-check its boot-time drivers against what the installer detects, add any missing.
+HW="hosts/$HOST/hardware-configuration.nix"
+DETECTED=$(nixos-generate-config --root /mnt --show-hardware-config --no-filesystems 2>/dev/null \
+  | grep 'boot.initrd.availableKernelModules' | grep -oE '"[A-Za-z0-9_-]+"' || true)
+MISSING=""
+for m in $DETECTED; do grep -q "$m" "$HW" || MISSING="$MISSING $m"; done
+if [ -n "$MISSING" ]; then
+  echo "Adding detected boot drivers:$MISSING"
+  sed -i "s/\"vmd\" \"nvme\"/\"vmd\" \"nvme\"$MISSING/" "$HW"
+else
+  echo "Hardware config matches what this machine needs."
+fi
 
 VER=$(nixos-version | cut -d. -f1,2)
 sed -i "s/system.stateVersion = \"[0-9.]*\";/system.stateVersion = \"$VER\";/" \

@@ -29,7 +29,7 @@ sudo bash install.sh
 ```
 It asks which disk (default `/dev/nvme0n1`), wants you to type `ERASE`, then:
 partitions + formats (EFI + btrfs `@`/`@home`/`@nix`), clones this repo, generates the
-hardware config, sets `stateVersion`, logs in to GitHub and downloads + verifies + unzips the
+hardware config (cross-checks the committed one), sets `stateVersion`, logs in to GitHub and downloads + verifies + unzips the
 backup into `~/restore`, runs `nixos-install --flake .#lace`, asks grim's password, reboots.
 
 ## 3. First boot: one command
@@ -83,14 +83,13 @@ cp -r /mnt/home/grim/restore/arch-backup-*/nixos-config /mnt/home/grim/nixos-con
 cd /mnt/home/grim/nixos-config
 ```
 
-**Hardware config + state version.**
+**State version.** The committed `hosts/lace/hardware-configuration.nix` was made on this
+laptop and mounts by label, so keep it (don't regenerate it: it has the `vmd` driver the
+NVMe needs).
 ```bash
-nixos-generate-config --root /mnt --show-hardware-config > hosts/lace/hardware-configuration.nix
 nano hosts/lace/configuration.nix
 #   set system.stateVersion to the ISO's version, e.g. "26.11" (see `nixos-version`)
 ```
-(The generated file won't have `compress=zstd` on the mounts. Optionally add
-`"compress=zstd" "noatime"` to each btrfs `options` list in it.)
 
 **Install.**
 ```bash
