@@ -28,6 +28,7 @@
         ./modules/appimage.nix
         ./modules/dev.nix
         ./modules/gaming.nix
+        ./modules/base.nix
       ];
     };
   };
