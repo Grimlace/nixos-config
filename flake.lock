@@ -123,14 +123,14 @@
       "locked": {
         "lastModified": 1796323597,
         "narHash": "sha256-EuF6xxn9CVRraFUnnKo0bb36wv5erxdED0WkO0r+UGc=",
-        "owner": "AvengeMedia",
-        "repo": "DankMaterialShell",
+        "owner": "duxlabs-dev",
+        "repo": "dux-shell",
         "rev": "b0e43fdab42c77b737cd649811c1f12292bf3af2",
         "type": "github"
       },
       "original": {
-        "owner": "AvengeMedia",
-        "repo": "DankMaterialShell",
+        "owner": "duxlabs-dev",
+        "repo": "dux-shell",
         "type": "github"
       }
     },

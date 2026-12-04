@@ -61,6 +61,9 @@ pack ai-agents --exclude=node_modules -- \
   .claude/projects .config/opencode .opencode .local/share/opencode/opencode.db .impeccable \
   .agents/.skill-lock.json .config/systemd/user
 
+# dux shell (DMS) state: wallpaper, dock pins, weather location (config itself is in dotfiles)
+pack dux-state -- .local/state/dms/session.json .local/state/dms/appusage.json
+
 # Helium: skip ~900MB of site caches; keeps bookmarks, history, prefs, extensions, sessions
 pack helium --exclude='Service Worker' --exclude=IndexedDB --exclude=WebStorage \
   --exclude='File System' --exclude='Shared Dictionary' --exclude=DawnWebGPUCache \

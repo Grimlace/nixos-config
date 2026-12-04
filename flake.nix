@@ -9,10 +9,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # DankMaterialShell (your niri bar/launcher/lock). Check the DMS README for the
-    # current module name — nixpkgs may also ship it as `programs.dms-shell`.
+    # dux shell (formerly DankMaterialShell): niri bar/launcher/lock.
+    # Config stays in ~/.dotfiles/dms (stow) -> ~/.config/DankMaterialShell.
     dms = {
-      url = "github:AvengeMedia/DankMaterialShell";
+      url = "github:duxlabs-dev/dux-shell";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
