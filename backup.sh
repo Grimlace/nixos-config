@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Back up everything that isn't in git or reinstallable, as a few archives.
 #
-#   ./backup.sh                 -> ~/arch-backup-YYYY-MM-DD/
-#   ./backup.sh --drive         -> same, then upload to google-drive:backups/ and verify
-#   ./backup.sh --drive /mnt/x  -> stage somewhere else (e.g. an external drive)
+#   ./backup.sh                 -> ~/arch-backup-YYYY-MM-DD.zip  (one file, easy to move)
+#   ./backup.sh --drive         -> same, then upload the zip to google-drive:backups/ and verify
+#   ./backup.sh --drive /mnt/x  -> build it somewhere else (e.g. an external drive)
 #
 # Asks for: your sudo password (Wi-Fi profiles), then a NEW passphrase twice
 # for secrets.tar.age -> save that passphrase in Proton Pass before typing it.
@@ -81,19 +81,24 @@ pack helium --exclude='Service Worker' --exclude=IndexedDB --exclude=WebStorage 
 # ---------- 3. Inventories ----------
 pacman -Qqe > "$OUT/pacman-explicit.txt"
 flatpak list --app --columns=application > "$OUT/flatpaks.txt" || true
-nix profile list > "$OUT/nix-profile.txt" 2>/dev/null || true
 (cd "$OUT" && sha256sum ./* > SHA256SUMS)
 
 echo
 du -sh "$OUT"/* | sort -h
-echo "Local backup: $OUT"
 
-# ---------- 4. Google Drive ----------
+# ---------- 4. One zip (stored, not recompressed: contents are already zstd/age) ----------
+ZIP="$OUT.zip"
+rm -f "$ZIP"
+(cd "$(dirname "$OUT")" && zip -0 -r "$ZIP" "$(basename "$OUT")" >/dev/null)
+rm -rf "$OUT"
+echo "Backup: $ZIP ($(du -h "$ZIP" | cut -f1))"
+
+# ---------- 5. Google Drive ----------
 if [ "$DRIVE" = 1 ]; then
   echo ">> uploading to $REMOTE"
-  rclone copy "$OUT" "$REMOTE" --progress --transfers 4 --drive-chunk-size 128M
+  rclone copy "$ZIP" "$REMOTE" --progress --drive-chunk-size 128M
   echo ">> verifying (checksums)"
-  rclone check "$OUT" "$REMOTE" --one-way
+  rclone check "$(dirname "$ZIP")" "$REMOTE" --one-way --include "$(basename "$ZIP")"
   echo "Uploaded and verified: $REMOTE"
 fi
 
@@ -101,7 +106,9 @@ cat <<EOF
 
 Restore on NixOS:
   rclone config create google-drive drive   # browser login (rclone.conf itself is inside secrets.tar.age)
-  rclone copy $REMOTE ~/restore --progress
-  ./restore-secrets.sh ~/restore/secrets.tar.age
-  for f in ~/restore/*.tar.zst; do tar -I zstd -xf "\$f" -C ~; done
+  rclone copy $REMOTE/$(basename "$ZIP") ~ --progress
+  (or just copy $(basename "$ZIP") to ~ from wherever you put it)
+  unzip ~/$(basename "$ZIP") -d ~/restore && cd ~/restore/$STAMP && sha256sum -c SHA256SUMS
+  ./restore-secrets.sh ~/restore/$STAMP/secrets.tar.age
+  for f in ~/restore/$STAMP/*.tar.zst; do tar -I zstd -xf "\$f" -C ~; done
 EOF

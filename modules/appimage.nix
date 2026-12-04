@@ -29,6 +29,6 @@ in {
   # 2) Ad-hoc GUI manager for one-offs (integrates into menu, updates)
   environment.systemPackages = [ pkgs.gearlever /* t3code */ ];
 
-  # 3) Pre-built binaries from mise/uv/curl installers (claude, herdr, rbx-studio-mcp…)
+  # 3) Pre-built binaries from uv/curl installers (claude, herdr, rbx-studio-mcp…)
   programs.nix-ld.enable = true;
 }

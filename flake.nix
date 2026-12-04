@@ -15,11 +15,6 @@
       url = "github:duxlabs-dev/dux-shell";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-
-    # Your own flakes you currently `nix profile install`:
-    uxn-dsl.url = "github:Firesouls25/uxn-dsl";
-    autolith.url = "github:lambda-symbolics/autolith";
-    pi.url = "github:lukasl-dev/pi.nix";
   };
 
   outputs = { nixpkgs, ... }@inputs: {

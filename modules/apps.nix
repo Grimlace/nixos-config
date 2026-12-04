@@ -10,7 +10,7 @@ let system = pkgs.stdenv.hostPlatform.system; in {
 
     # from your home-manager packages/*.nix
     yazi starship fastfetch eza zoxide bat fzf unzip zip btop
-    stow helix neovim tmux
+    stow helix
     vscodium vesktop obs-studio gimp krita libreoffice mpv
     rclone onedrive
     proton-pass age   # password manager app; age decrypts secrets.tar.age

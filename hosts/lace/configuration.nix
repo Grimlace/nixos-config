@@ -19,7 +19,7 @@
 
   users.users.grim = {
     isNormalUser = true;
-    extraGroups = [ "wheel" "networkmanager" "docker" "video" "audio" ];
+    extraGroups = [ "wheel" "networkmanager" "video" "audio" ];
     shell = pkgs.nushell;   # login shell
   };
   environment.shells = [ pkgs.nushell ];
@@ -52,8 +52,6 @@
   services.fstrim.enable = true;
   services.btrfs.autoScrub.enable = true;
   services.pipewire = { enable = true; alsa.enable = true; pulse.enable = true; };
-  virtualisation.docker.enable = true;
-  services.ollama = { enable = true; package = pkgs.ollama-cuda; };
 
   system.stateVersion = "26.05"; # set to the installer's version, never change after
 }

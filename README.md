@@ -25,7 +25,7 @@ Doom config in [doom-config](https://github.com/Grimlace/doom-config).
 1. `rclone config create google-drive drive` then `rclone copy google-drive:backups/arch-backup-DATE ~/restore`
 2. `./restore-secrets.sh ~/restore/secrets.tar.age`
 3. `gh auth login` (Grimlace, then FireSouls25)
-4. `./bootstrap.sh`: stow dotfiles, Doom, mise, flatpaks, user services
+4. `./bootstrap.sh`: stow dotfiles, Doom, flatpaks, user services
 5. `for f in ~/restore/*.tar.zst; do tar -I zstd -xf "$f" -C ~; done`
 
 ## Day to day
