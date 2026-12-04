@@ -19,6 +19,7 @@
 
   users.users.grim = {
     isNormalUser = true;
+    uid = 1000;   # README's install step chowns /home/grim to this
     extraGroups = [ "wheel" "networkmanager" "video" "audio" ];
     shell = pkgs.nushell;   # login shell
   };

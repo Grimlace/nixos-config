@@ -9,7 +9,7 @@ let system = pkgs.stdenv.hostPlatform.system; in {
     cmake gnumake gcc libtool   # ghostel/vterm native module compilation
 
     # from your home-manager packages/*.nix
-    yazi starship fastfetch eza zoxide bat fzf unzip zip btop
+    yazi starship fastfetch eza zoxide bat fzf unzip zip zstd btop
     stow helix
     vscodium vesktop obs-studio gimp krita libreoffice mpv
     rclone onedrive

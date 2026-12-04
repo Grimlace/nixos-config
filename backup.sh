@@ -78,10 +78,13 @@ pack helium --exclude='Service Worker' --exclude=IndexedDB --exclude=WebStorage 
   --exclude=component_crx_cache --exclude=CertificateRevocation --exclude=BrowserMetrics \
   --exclude=DeferredBrowserMetrics --exclude='Crash Reports' -- .config/net.imput.helium
 
-# ---------- 3. Inventories ----------
+# ---------- 3. This repo (so the installer works offline) + inventories ----------
+git -C "$HOME/nixos-config" status --porcelain | grep -q . && \
+  echo "   note: nixos-config has uncommitted changes; they are included in the copy"
+cp -r "$HOME/nixos-config" "$OUT/nixos-config"
 pacman -Qqe > "$OUT/pacman-explicit.txt"
 flatpak list --app --columns=application > "$OUT/flatpaks.txt" || true
-(cd "$OUT" && sha256sum ./* > SHA256SUMS)
+(cd "$OUT" && sha256sum ./*.tar.zst ./*.age ./*.txt > SHA256SUMS)
 
 echo
 du -sh "$OUT"/* | sort -h

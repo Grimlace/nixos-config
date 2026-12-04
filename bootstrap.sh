@@ -6,6 +6,8 @@ set -euo pipefail
 # 1. dotfiles via stow (unchanged workflow)
 [ -d ~/.dotfiles ] || git clone --recurse-submodules https://github.com/Grimlace/my-dotfiles.git ~/.dotfiles
 cd ~/.dotfiles
+# `gh auth login` may have written a plain ~/.gitconfig; the stowed one replaces it
+[ -L ~/.gitconfig ] || rm -f ~/.gitconfig
 stow -Rv bash nushell fish starship kitty ghostty niri dms helix yazi bat \
          fastfetch images ssh git
 
