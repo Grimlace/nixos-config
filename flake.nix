@@ -17,12 +17,11 @@
     };
   };
 
-  outputs = { nixpkgs, ... }@inputs: {
-    nixosConfigurations.lace = nixpkgs.lib.nixosSystem {
-      system = "x86_64-linux";
-      specialArgs = { inherit inputs; };
-      modules = [
-        ./hosts/lace/configuration.nix
+  outputs = { nixpkgs, ... }@inputs:
+    let
+      # Shared by every machine
+      sharedModules = [
+        ./modules/common.nix
         ./modules/desktop.nix
         ./modules/apps.nix
         ./modules/appimage.nix
@@ -30,6 +29,14 @@
         ./modules/gaming.nix
         ./modules/base.nix
       ];
+      # One system per folder in hosts/ (hosts/lace -> .#lace). install.sh adds new ones.
+      hosts = builtins.attrNames (nixpkgs.lib.filterAttrs (_: t: t == "directory")
+        (builtins.readDir ./hosts));
+      mkHost = name: nixpkgs.lib.nixosSystem {
+        specialArgs = { inherit inputs; };
+        modules = [ ./hosts/${name} ] ++ sharedModules;
+      };
+    in {
+      nixosConfigurations = nixpkgs.lib.genAttrs hosts mkHost;
     };
-  };
 }

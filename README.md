@@ -1,7 +1,17 @@
 # nixos-config
 
-NixOS for `lace` (Intel TigerLake + GTX 1650 Mobile). System + packages live here;
-dotfiles (including Doom Emacs) stay in [my-dotfiles](https://github.com/Grimlace/my-dotfiles) (stow).
+NixOS system + packages; dotfiles (including Doom Emacs) stay in
+[my-dotfiles](https://github.com/Grimlace/my-dotfiles) (stow).
+
+## Layout
+```
+flake.nix            one system per folder in hosts/ (hosts/lace -> .#lace)
+modules/common.nix   shared by every machine: user, locale, keyboard, nix, core services
+modules/*.nix        shared: desktop (niri + dux), apps, base tools, dev, gaming, appimage
+hosts/lace/          this laptop: hardware config (VMD NVMe), NVIDIA PRIME, hostname
+```
+A new machine gets its own `hosts/<name>/` folder: `install.sh` creates it (hardware
+detection + minimal `default.nix`) when you give it a hostname that doesn't exist yet.
 
 ---
 
@@ -28,9 +38,10 @@ curl -fsSLO https://raw.githubusercontent.com/Grimlace/nixos-config/main/install
 sudo bash install.sh
 ```
 It asks which disk (default `/dev/nvme0n1`), wants you to type `ERASE`, then:
-partitions + formats (EFI + btrfs `@`/`@home`/`@nix`), clones this repo, generates the
-hardware config (cross-checks the committed one), sets `stateVersion`, logs in to GitHub and downloads + verifies + unzips the
-backup into `~/restore`, runs `nixos-install --flake .#lace`, asks grim's password, reboots.
+partitions + formats (EFI + btrfs `@`/`@home`/`@nix`), clones this repo, asks the hostname
+(Enter = `lace`: uses and cross-checks the committed hardware config; a new name creates a
+new host from detected hardware), sets `stateVersion`, logs in to GitHub and downloads + verifies + unzips the
+backup into `~/restore`, runs `nixos-install --flake .#<host>`, asks grim's password, reboots.
 
 ## 3. First boot: one command
 
@@ -87,7 +98,7 @@ cd /mnt/home/grim/nixos-config
 laptop and mounts by label, so keep it (don't regenerate it: it has the `vmd` driver the
 NVMe needs).
 ```bash
-nano hosts/lace/configuration.nix
+nano hosts/lace/default.nix
 #   set system.stateVersion to the ISO's version, e.g. "26.11" (see `nixos-version`)
 ```
 

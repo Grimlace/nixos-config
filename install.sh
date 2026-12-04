@@ -11,7 +11,6 @@ set -euo pipefail
 
 REPO_URL="https://github.com/Grimlace/nixos-config"
 BACKUP_REPO="Grimlace/arch-backup"
-HOST="lace"
 USER_HOME="/mnt/home/grim"
 
 [ "$(id -u)" = 0 ] || { echo "Run with sudo: sudo bash install.sh" >&2; exit 1; }
@@ -23,7 +22,7 @@ fi
 # Re-run inside a shell that has every tool we need (the ISO may lack some).
 if [ -z "${LACE_INSTALL_SHELL:-}" ]; then
   export LACE_INSTALL_SHELL=1
-  exec nix-shell -p git gh unzip parted btrfs-progs dosfstools --run "bash '$(realpath "$0")'"
+  exec nix-shell -p git gh unzip parted btrfs-progs dosfstools pciutils --run "bash '$(realpath "$0")'"
 fi
 
 say()  { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
@@ -73,24 +72,53 @@ mkdir -p "$USER_HOME"
 git clone "$REPO_URL" "$USER_HOME/nixos-config"
 cd "$USER_HOME/nixos-config"
 
-say "Checking hardware config"
-# The committed hardware-configuration.nix was made on this laptop and mounts by label.
-# Cross-check its boot-time drivers against what the installer detects, add any missing.
+# ---------- host: existing folder in hosts/, or a new one for a new machine ----------
+say "Host"
+echo "Known hosts: $(ls hosts | tr '\n' ' ')"
+HOST=$(ask "Hostname for this machine [lace]:"); HOST=${HOST:-lace}
+[[ "$HOST" =~ ^[a-z][a-z0-9-]*$ ]] || { echo "Use lowercase letters, digits and -" >&2; exit 1; }
 HW="hosts/$HOST/hardware-configuration.nix"
-DETECTED=$(nixos-generate-config --root /mnt --show-hardware-config --no-filesystems 2>/dev/null \
-  | grep 'boot.initrd.availableKernelModules' | grep -oE '"[A-Za-z0-9_-]+"' || true)
-MISSING=""
-for m in $DETECTED; do grep -q "$m" "$HW" || MISSING="$MISSING $m"; done
-if [ -n "$MISSING" ]; then
-  echo "Adding detected boot drivers:$MISSING"
-  sed -i "s/\"vmd\" \"nvme\"/\"vmd\" \"nvme\"$MISSING/" "$HW"
-else
-  echo "Hardware config matches what this machine needs."
-fi
-
 VER=$(nixos-version | cut -d. -f1,2)
-sed -i "s/system.stateVersion = \"[0-9.]*\";/system.stateVersion = \"$VER\";/" \
-  "hosts/$HOST/configuration.nix"
+
+if [ -d "hosts/$HOST" ]; then
+  # Known machine: keep its committed hardware config (mounts by label), but cross-check
+  # its boot-time drivers against what the installer detects and add any missing.
+  say "Checking hardware config for $HOST"
+  DETECTED=$(nixos-generate-config --root /mnt --show-hardware-config --no-filesystems 2>/dev/null \
+    | grep 'boot.initrd.availableKernelModules' | grep -oE '"[A-Za-z0-9_-]+"' || true)
+  MISSING=""
+  for m in $DETECTED; do grep -q "$m" "$HW" || MISSING="$MISSING $m"; done
+  if [ -n "$MISSING" ]; then
+    echo "Adding detected boot drivers:$MISSING"
+    sed -i "s/availableKernelModules = \[/availableKernelModules = [$MISSING/" "$HW"
+  else
+    echo "Hardware config matches what this machine needs."
+  fi
+else
+  # New machine: detect hardware, write a minimal host that imports everything shared.
+  say "New host $HOST: detecting hardware"
+  mkdir -p "hosts/$HOST"
+  nixos-generate-config --root /mnt --show-hardware-config > "$HW"
+  sed -i 's/"subvol=@\([a-z]*\)"/"subvol=@\1" "compress=zstd" "noatime"/' "$HW"
+  cat > "hosts/$HOST/default.nix" <<NIX
+# $HOST: created by install.sh. Machine-specific settings go here (GPU, hostname, ...);
+# everything shared comes from modules/ via flake.nix.
+{ ... }: {
+  imports = [ ./hardware-configuration.nix ];
+
+  networking.hostName = "$HOST";
+
+  system.stateVersion = "$VER";   # never change after install
+}
+NIX
+  if lspci | grep -qi 'vga.*nvidia\|3d.*nvidia'; then
+    echo "NVIDIA GPU detected: after install, copy the hardware.nvidia block from"
+    echo "hosts/lace/default.nix into hosts/$HOST/default.nix (fix the PRIME bus IDs from lspci)."
+  fi
+fi
+git add "hosts/$HOST"   # a flake only sees files git tracks
+
+sed -i "s/system.stateVersion = \"[0-9.]*\";/system.stateVersion = \"$VER\";/" "hosts/$HOST/default.nix"
 echo "stateVersion set to $VER"
 
 # ---------- 3. backup (optional) ----------
