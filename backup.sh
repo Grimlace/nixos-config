@@ -9,6 +9,11 @@
 # for secrets.tar.age -> save that passphrase in Proton Pass before typing it.
 set -euo pipefail
 
+if [ "$(id -u)" = 0 ]; then
+  echo "Run as your user, not with sudo (it asks for sudo itself when needed)." >&2
+  exit 1
+fi
+
 DRIVE=0
 [ "${1:-}" = "--drive" ] && { DRIVE=1; shift; }
 STAMP="arch-backup-$(date +%F)"
@@ -48,6 +53,8 @@ pack() {
   for p in "$@"; do [ -e "$p" ] && paths+=("$p") || echo "   skip (missing): $p"; done
   [ ${#paths[@]} -eq 0 ] && return
   echo ">> $name"
+  # some modpack files ship with mode 000; make our own files readable
+  find "${paths[@]}" -user "$USER" ! -perm -u=r -exec chmod u+r {} + 2>/dev/null || true
   tar -I 'zstd -T0 -3' -cf "$OUT/$name.tar.zst" "${EXCLUDES[@]}" "${extra[@]}" "${paths[@]}"
 }
 
