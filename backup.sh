@@ -51,15 +51,13 @@ pack() {
   tar -I 'zstd -T0 -3' -cf "$OUT/$name.tar.zst" "${EXCLUDES[@]}" "${extra[@]}" "${paths[@]}"
 }
 
-pack documents --exclude=Documents/ISO --exclude=Documents/games --exclude=Documents/cemu-games -- \
-  Documents org Projects sphere models Desktop
-
-pack media -- Pictures Videos
+# small non-git folders outside Documents (Documents itself is all in git)
+pack misc -- org sphere models
 
 pack minecraft -- ".local/share/PrismLauncher/instances/Raspberry Flavoured" mc-server
 
 pack games -- .local/share/soh/Save .local/share/soh/shipofharkinian.json .local/share/soh/mods \
-  .local/share/soh/SoHTimeSplitData.json oot .mbwarband
+  .local/share/soh/SoHTimeSplitData.json oot
 
 pack ai-agents --exclude=node_modules -- \
   .claude/CLAUDE.md .claude/settings.json .claude/skills .claude/plugins/known_marketplaces.json \
