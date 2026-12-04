@@ -51,9 +51,6 @@ pack() {
   tar -I 'zstd -T0 -3' -cf "$OUT/$name.tar.zst" "${EXCLUDES[@]}" "${extra[@]}" "${paths[@]}"
 }
 
-# small non-git folders outside Documents (Documents itself is all in git)
-pack misc -- org sphere models
-
 pack minecraft -- ".local/share/PrismLauncher/instances/Raspberry Flavoured" mc-server
 
 pack games -- .local/share/soh/Save .local/share/soh/shipofharkinian.json .local/share/soh/mods \
