@@ -1,8 +1,7 @@
 # nixos-config
 
 NixOS for `lace` (Intel TigerLake + GTX 1650 Mobile). System + packages live here;
-dotfiles stay in [my-dotfiles](https://github.com/Grimlace/my-dotfiles) (stow),
-Doom config in [doom-config](https://github.com/Grimlace/doom-config).
+dotfiles (including Doom Emacs) stay in [my-dotfiles](https://github.com/Grimlace/my-dotfiles) (stow).
 
 ---
 
@@ -118,7 +117,7 @@ cd ~/restore/arch-backup-*/ && sha256sum -c SHA256SUMS      # all should say OK
 # 2. data: Minecraft, SoH, Claude/opencode, Helium, dux state, user services
 for f in *.tar.zst; do tar -I zstd -xf "$f" -C ~; done
 
-# 3. GitHub: log in to both accounts (needed for the private doom-config repo)
+# 3. GitHub: log in to both accounts
 gh auth login        # Grimlace
 gh auth login        # FireSouls25
 gh auth switch -u Grimlace

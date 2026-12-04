@@ -9,10 +9,9 @@ cd ~/.dotfiles
 # `gh auth login` may have written a plain ~/.gitconfig; the stowed one replaces it
 [ -L ~/.gitconfig ] || rm -f ~/.gitconfig
 stow -Rv bash nushell fish starship kitty ghostty niri dms helix yazi bat \
-         fastfetch images ssh git
+         fastfetch images ssh git doom
 
-# 2. Doom Emacs: config from its own private repo, framework from upstream
-[ -d ~/.config/doom ] || git clone --recurse-submodules https://github.com/Grimlace/doom-config.git ~/.config/doom
+# 2. Doom Emacs: config is the `doom` stow package above, framework from upstream
 if [ ! -d ~/.config/emacs ]; then
   git clone --depth 1 https://github.com/doomemacs/doomemacs ~/.config/emacs
   ~/.config/emacs/bin/doom install --no-config --env
