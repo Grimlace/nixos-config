@@ -26,5 +26,12 @@ if [ -d "$TMP/nm-connections" ]; then
   sudo nmcli connection reload
 fi
 
+# Tailscale: same device identity as before, so no `tailscale up` needed
+if [ -f "$TMP/tailscaled.state" ]; then
+  sudo install -Dm 600 -o root -g root "$TMP/tailscaled.state" /var/lib/tailscale/tailscaled.state
+  sudo systemctl restart tailscaled
+  sleep 3; tailscale status | head -3 || true
+fi
+
 echo "Restored. Test with: ssh -T git@github-me && ssh -T git@github-uni"
-echo "Then re-login: gh auth login (x2 accounts), claude, opencode, aws login, tailscale up"
+echo "Then re-login: gh auth login (x2 accounts), claude, opencode, aws login"

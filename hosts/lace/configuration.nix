@@ -49,7 +49,13 @@
   services.power-profiles-daemon.enable = true;
   services.earlyoom.enable = true;
   services.avahi = { enable = true; nssmdns4 = true; };
-  services.tailscale.enable = true;
+  services.tailscale = {
+    enable = true;          # tailscaled starts at boot
+    openFirewall = true;    # WireGuard UDP port
+  };
+  # Devices on your tailnet (phone, AWS boxes) can reach services here, e.g. a Rex server.
+  # Logging in isn't needed: restore-secrets.sh restores this machine's Tailscale identity.
+  networking.firewall.trustedInterfaces = [ "tailscale0" ];
   services.fstrim.enable = true;
   services.btrfs.autoScrub.enable = true;
   services.pipewire = { enable = true; alsa.enable = true; pulse.enable = true; };

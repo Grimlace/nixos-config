@@ -42,8 +42,8 @@ GitHub logins (Grimlace, optionally FireSouls25) → verify checksums → secret
 passphrase, then the git_me/git_uni key passphrases) → data archives → `bootstrap.sh`
 (stow dotfiles, Doom, flatpaks). If `~/restore` is missing it downloads the backup itself.
 
-Log out and back in. Still by hand: claude / opencode login, `aws login`,
-`sudo tailscale up`, sign in to sites in Helium. Then `rm -rf ~/restore`.
+Log out and back in. Still by hand: claude / opencode login, `aws login`, sign in to
+sites in Helium. Tailscale reconnects by itself as `lace`. Then `rm -rf ~/restore`.
 
 ---
 
@@ -128,7 +128,7 @@ gh auth switch -u Grimlace
 
 Then log out and back in so niri + dux pick up the stowed config.
 
-Still to do by hand: `claude` / `opencode` login, `aws login`, `sudo tailscale up`,
+Still to do by hand: `claude` / `opencode` login, `aws login`,
 re-open Helium and sign in to sites (cookies don't carry over).
 
 When everything works: `rm -rf ~/restore` and keep the zip somewhere safe.

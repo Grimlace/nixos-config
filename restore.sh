@@ -43,7 +43,7 @@ say "Dotfiles, Doom Emacs, flatpaks, user services"
 cat <<EOF
 
 All done. Log out and back in so niri + dux load the stowed config.
-Still by hand: claude / opencode login, aws login, sudo tailscale up,
+Still by hand: claude / opencode login, aws login,
 sign in to sites in Helium.
 When everything works:  rm -rf ~/restore
 EOF

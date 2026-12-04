@@ -42,9 +42,11 @@ SECRETS=(
 SECRET_TMP=$(mktemp -d)
 trap 'rm -rf "$SECRET_TMP"' EXIT
 sudo cp -r /etc/NetworkManager/system-connections "$SECRET_TMP/nm-connections"
+# Tailscale identity: the new install rejoins the tailnet as the same `lace` device, no login
+sudo cp /var/lib/tailscale/tailscaled.state "$SECRET_TMP/tailscaled.state"
 sudo chown -R "$USER" "$SECRET_TMP"
 echo ">> secrets (enter the new passphrase twice)"
-tar -c "${SECRETS[@]}" -C "$SECRET_TMP" nm-connections | "${AGE[@]}" -p -o "$OUT/secrets.tar.age"
+tar -c "${SECRETS[@]}" -C "$SECRET_TMP" nm-connections tailscaled.state | "${AGE[@]}" -p -o "$OUT/secrets.tar.age"
 
 # ---------- 2. Data -> one .tar.zst per group ----------
 EXCLUDES=(--exclude=node_modules --exclude=target --exclude=.venv --exclude=venv
