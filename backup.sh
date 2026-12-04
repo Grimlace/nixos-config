@@ -1,72 +1,102 @@
 #!/usr/bin/env bash
-# Usage: ./backup.sh /run/media/grim/EXTERNAL
-# Saves only what isn't in git or reinstallable. Secrets end up in ONE
-# passphrase-encrypted file (age); everything else is plain rsync.
+# Back up everything that isn't in git or reinstallable, as a few archives.
+#
+#   ./backup.sh                 -> ~/arch-backup-YYYY-MM-DD/
+#   ./backup.sh --drive         -> same, then upload to google-drive:backups/ and verify
+#   ./backup.sh --drive /mnt/x  -> stage somewhere else (e.g. an external drive)
+#
+# Asks for: your sudo password (Wi-Fi profiles), then a NEW passphrase twice
+# for secrets.tar.age -> save that passphrase in Proton Pass before typing it.
 set -euo pipefail
-DEST="${1:?destination mount}/arch-backup-$(date +%F)"
-mkdir -p "$DEST"
-cd ~
-AGE="nix run nixpkgs#age --"
 
-# ---------- 1. Secrets -> secrets.tar.age (asks for a passphrase twice) ----------
+DRIVE=0
+[ "${1:-}" = "--drive" ] && { DRIVE=1; shift; }
+STAMP="arch-backup-$(date +%F)"
+OUT="${1:-$HOME/$STAMP}"
+[ -n "${1:-}" ] && OUT="$OUT/$STAMP"
+REMOTE="google-drive:backups/$STAMP"
+AGE=(nix run nixpkgs#age --)
+
+mkdir -p "$OUT"
+cd ~
+sudo -v
+
+# ---------- 1. Secrets -> secrets.tar.age (passphrase-encrypted) ----------
 # (no GPG private keys exist, .supabase is only telemetry, aws uses `aws login`)
 SECRETS=(
   .ssh/git_me .ssh/git_uni .ssh/web-game-backend .ssh/sentinel-ec2.pem .ssh/uxn-backend.pem
   .aws/config .config/rclone/rclone.conf
 )
-sudo cat /dev/null # prompt for sudo up front
 SECRET_TMP=$(mktemp -d)
+trap 'rm -rf "$SECRET_TMP"' EXIT
 sudo cp -r /etc/NetworkManager/system-connections "$SECRET_TMP/nm-connections"
 sudo chown -R "$USER" "$SECRET_TMP"
-tar -c "${SECRETS[@]}" -C "$SECRET_TMP" nm-connections | $AGE -p -o "$DEST/secrets.tar.age"
-rm -rf "$SECRET_TMP"
-echo "secrets -> $DEST/secrets.tar.age   (restore: age -d secrets.tar.age | tar -x -C ~)"
+echo ">> secrets (enter the new passphrase twice)"
+tar -c "${SECRETS[@]}" -C "$SECRET_TMP" nm-connections | "${AGE[@]}" -p -o "$OUT/secrets.tar.age"
 
-# ---------- 2. Plain data ----------
-EXCLUDES=(--exclude node_modules --exclude target --exclude .venv --exclude venv
-          --exclude __pycache__ --exclude .next --exclude dist --exclude build
-          --exclude Cache --exclude 'Code Cache' --exclude GPUCache --exclude .cache)
+# ---------- 2. Data -> one .tar.zst per group ----------
+EXCLUDES=(--exclude=node_modules --exclude=target --exclude=.venv --exclude=venv
+          --exclude=__pycache__ --exclude=.next --exclude=dist --exclude=build
+          --exclude=Cache --exclude='Code Cache' --exclude=GPUCache --exclude=.cache)
 
-# Helium: drop ~900MB of site caches (Service Worker, IndexedDB, WebStorage...).
-# Keeps bookmarks, history, prefs, extensions + their settings, sessions.
-HELIUM_EXCLUDES=(--exclude 'Service Worker' --exclude IndexedDB --exclude WebStorage
-                 --exclude 'File System' --exclude 'Shared Dictionary' --exclude DawnWebGPUCache
-                 --exclude DawnGraphiteCache --exclude GrShaderCache --exclude ShaderCache
-                 --exclude component_crx_cache --exclude CertificateRevocation
-                 --exclude BrowserMetrics --exclude DeferredBrowserMetrics --exclude 'Crash Reports')
+# pack NAME [extra tar args...] -- paths...
+pack() {
+  local name=$1; shift
+  local extra=()
+  while [ "$1" != "--" ]; do extra+=("$1"); shift; done; shift
+  local paths=()
+  for p in "$@"; do [ -e "$p" ] && paths+=("$p") || echo "   skip (missing): $p"; done
+  [ ${#paths[@]} -eq 0 ] && return
+  echo ">> $name"
+  tar -I 'zstd -T0 -3' -cf "$OUT/$name.tar.zst" "${EXCLUDES[@]}" "${extra[@]}" "${paths[@]}"
+}
 
-RF=".local/share/PrismLauncher/instances/Raspberry Flavoured"
-KEEP=(
-  # Minecraft: whole instance (modpack + config + world "Splendid Shrubbery") and the server
-  "$RF" mc-server
-  # Ship of Harkinian: saves + settings + mods (+ ROM so you can regenerate oot.o2r)
-  .local/share/soh/Save .local/share/soh/shipofharkinian.json .local/share/soh/mods
-  .local/share/soh/SoHTimeSplitData.json oot
-  # Warband native-Linux saves (20MB; Steam Cloud coverage for the Linux port is uncertain)
-  .mbwarband
-  # Claude Code: global settings/instructions/skills/plugins + per-project memory & sessions
-  .claude/CLAUDE.md .claude/settings.json .claude/skills .claude/plugins/known_marketplaces.json
-  .claude/projects
-  # opencode: config (minus node_modules), impeccable skill/command, herdr plugin, session DB
-  .config/opencode .opencode .local/share/opencode/opencode.db .impeccable
-  # agent skills: only the lock file (reinstall with `npx skills add ...`)
-  .agents/.skill-lock.json
-  # misc config not in dotfiles
-  .config/mise/config.toml .config/systemd/user
-  # data
-  Documents Pictures Videos org Projects sphere models Desktop
-)
+pack documents --exclude=Documents/ISO --exclude=Documents/games --exclude=Documents/cemu-games -- \
+  Documents org Projects sphere models Desktop
 
-for p in "${KEEP[@]}"; do
-  [ -e "$p" ] || { echo "skip (missing): $p"; continue; }
-  rsync -aR --info=progress2 "${EXCLUDES[@]}" "./$p" "$DEST/"
-done
-rsync -aR --info=progress2 "${HELIUM_EXCLUDES[@]}" ./.config/net.imput.helium "$DEST/"
+pack media -- Pictures Videos
+
+pack minecraft -- ".local/share/PrismLauncher/instances/Raspberry Flavoured" mc-server
+
+pack games -- .local/share/soh/Save .local/share/soh/shipofharkinian.json .local/share/soh/mods \
+  .local/share/soh/SoHTimeSplitData.json oot .mbwarband
+
+pack ai-agents --exclude=node_modules -- \
+  .claude/CLAUDE.md .claude/settings.json .claude/skills .claude/plugins/known_marketplaces.json \
+  .claude/projects .config/opencode .opencode .local/share/opencode/opencode.db .impeccable \
+  .agents/.skill-lock.json .config/systemd/user
+
+# Helium: skip ~900MB of site caches; keeps bookmarks, history, prefs, extensions, sessions
+pack helium --exclude='Service Worker' --exclude=IndexedDB --exclude=WebStorage \
+  --exclude='File System' --exclude='Shared Dictionary' --exclude=DawnWebGPUCache \
+  --exclude=DawnGraphiteCache --exclude=GrShaderCache --exclude=ShaderCache \
+  --exclude=component_crx_cache --exclude=CertificateRevocation --exclude=BrowserMetrics \
+  --exclude=DeferredBrowserMetrics --exclude='Crash Reports' -- .config/net.imput.helium
 
 # ---------- 3. Inventories ----------
-pacman -Qqe > "$DEST/pacman-explicit.txt"
-flatpak list --app --columns=application > "$DEST/flatpaks.txt" || true
-nix profile list > "$DEST/nix-profile.txt" || true
-echo "Done -> $DEST"
-echo "NOT included: Downloads (25G), zen, emulators, Steam-cloud games. Documents/ISO (6G) IS included."
-echo "Note: Helium cookies won't decrypt on the new system (keyring-bound) -> expect to log in to sites again."
+pacman -Qqe > "$OUT/pacman-explicit.txt"
+flatpak list --app --columns=application > "$OUT/flatpaks.txt" || true
+nix profile list > "$OUT/nix-profile.txt" 2>/dev/null || true
+(cd "$OUT" && sha256sum ./* > SHA256SUMS)
+
+echo
+du -sh "$OUT"/* | sort -h
+echo "Local backup: $OUT"
+
+# ---------- 4. Google Drive ----------
+if [ "$DRIVE" = 1 ]; then
+  echo ">> uploading to $REMOTE"
+  rclone copy "$OUT" "$REMOTE" --progress --transfers 4 --drive-chunk-size 128M
+  echo ">> verifying (checksums)"
+  rclone check "$OUT" "$REMOTE" --one-way
+  echo "Uploaded and verified: $REMOTE"
+fi
+
+cat <<EOF
+
+Restore on NixOS:
+  rclone config create google-drive drive   # browser login (rclone.conf itself is inside secrets.tar.age)
+  rclone copy $REMOTE ~/restore --progress
+  ./restore-secrets.sh ~/restore/secrets.tar.age
+  for f in ~/restore/*.tar.zst; do tar -I zstd -xf "\$f" -C ~; done
+EOF

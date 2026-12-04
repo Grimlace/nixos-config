@@ -5,8 +5,12 @@ dotfiles stay in [my-dotfiles](https://github.com/Grimlace/my-dotfiles) (stow),
 Doom config in [doom-config](https://github.com/Grimlace/doom-config).
 
 ## Before wiping Arch
-1. `./backup.sh /run/media/grim/<drive>`: asks for sudo, then a passphrase for
-   `secrets.tar.age`. **Save that passphrase in Proton Pass first.**
+1. Pick a passphrase for the secrets archive and **save it in Proton Pass first**.
+2. `./backup.sh --drive`: stages to `~/arch-backup-DATE/`, asks for sudo, then that
+   passphrase twice, packs everything into a few `.tar.zst` archives, uploads them to
+   `google-drive:backups/arch-backup-DATE` and verifies checksums.
+3. Copy `secrets.tar.age` to a USB stick or your phone too (Drive login on the new
+   machine is easier if you don't depend on it).
 
 ## Install
 1. Boot the NixOS ISO, partition: EFI (label `EFI`) + btrfs (label `nixos`) with
@@ -18,10 +22,11 @@ Doom config in [doom-config](https://github.com/Grimlace/doom-config).
 4. `nixos-install --flake .#lace`, set grim's password, reboot.
 
 ## After first boot
-1. `./restore-secrets.sh <backup>/secrets.tar.age`
-2. `gh auth login` (Grimlace, then FireSouls25)
-3. `./bootstrap.sh`: stow dotfiles, Doom, mise, flatpaks, user services
-4. Copy the rest of the backup back (Documents, Minecraft, SoH, Helium, ~/.claude, opencode).
+1. `rclone config create google-drive drive` then `rclone copy google-drive:backups/arch-backup-DATE ~/restore`
+2. `./restore-secrets.sh ~/restore/secrets.tar.age`
+3. `gh auth login` (Grimlace, then FireSouls25)
+4. `./bootstrap.sh`: stow dotfiles, Doom, mise, flatpaks, user services
+5. `for f in ~/restore/*.tar.zst; do tar -I zstd -xf "$f" -C ~; done`
 
 ## Day to day
 - `sudo nixos-rebuild switch --flake ~/nixos-config#lace`
